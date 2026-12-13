@@ -621,6 +621,8 @@ enum { RH_CAP = 256u << 20 }; static const uint64_t RH_IDLE_NS = 3000000000ull;
 // first level on with 3.5 GB of room left on an iPhone 18 Pro (L9.3 log, frame 2158). And the first level no longer empties the recycled heaps at once (rh_trim, critical only):
 // with them gone every render target the game makes was a new allocation, 4,541 then 8,244 of them in the next 300-frame windows (532 before), 5-10 GB added to the residency set
 // a window against 0.4-1 GB, commits 123 -> 463 ms, and the frame rate fell from 30 to 23.5 fps
+// The Mac: off unless DM_NVN_MEM_HIGH_MB is set. It has no room figure, so the footprint alone decided, and a 64 GB Mac sits near 7 GB in Ocarina of Time: the first level
+// stayed on for the whole session
 typedef struct { int64_t high_mb, room_mb, crit_mb; int room_only; } mem_hot_cfg;
 enum { MEM_NORMAL, MEM_HIGH, MEM_CRIT };
 // The level after `was` (MEM_*) for this footprint and room (room_mb < 0: not known, the Mac) and iOS's own report (os_level: MEM_* in the last 5 s)
@@ -664,7 +666,7 @@ static int mem_level(void) {
     at = now; atomic_store(&g_mem_recheck, 0);
     if (cfg.high_mb < 0) {
         const char *h = getenv("DM_NVN_MEM_HIGH_MB"), *r = getenv("DM_NVN_MEM_ROOM_MB"), *k = getenv("DM_NVN_MEM_CRIT_MB");
-        cfg.high_mb = h && *h ? atoll(h) : 4600; cfg.room_mb = r && *r ? atoll(r) : 3000; cfg.crit_mb = k && *k ? atoll(k) : 1200; cfg.room_only = TARGET_OS_IPHONE && !(h && *h);
+        cfg.high_mb = h && *h ? atoll(h) : TARGET_OS_IPHONE ? 4600 : 0; cfg.room_mb = r && *r ? atoll(r) : 3000; cfg.crit_mb = k && *k ? atoll(k) : 1200; cfg.room_only = TARGET_OS_IPHONE && !(h && *h);
         if (cfg.high_mb > 0) mem_os_source();
     }
     task_vm_info_data_t vi; mach_msg_type_number_t cnt = TASK_VM_INFO_COUNT; int64_t fp = 0, room = -1;
